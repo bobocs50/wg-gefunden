@@ -1,3 +1,5 @@
+<img src="assets/readme/hero.svg" width="100%" alt="Fresh listings from WG-Gesucht and Kleinanzeigen enter one after the other. Three are dimmed and slide away with the reason (wrong district, over rent cap, outside date window), the fourth passes the hard filters, gets a match score and arrives as a Telegram alert on a phone.">
+
 <div align="center">
 <h1>WG-Gesucht Agent</h1>
 
@@ -42,6 +44,8 @@ This is exactly how I found my apartment for my internship in Hamburg. WG-Gesuch
 > Built and tested against Hamburg. Any WG-Gesucht city URL should work — only Hamburg is regularly verified.
 
 ## System Flow
+
+<img src="assets/readme/flow.svg" width="100%" alt="One run of the bot as six stations on a rail: session, crawl, dedupe, filter, AI score, alert. A dot moves from station to station and each card is checked off when the dot arrives.">
 
 ```mermaid
 flowchart LR
@@ -104,6 +108,8 @@ flowchart TB
 </details>
 
 ## Quick Start
+
+<img src="assets/readme/setup.svg" width="100%" alt="A terminal types the Quick Start commands one after the other: pip install -r requirements.txt, playwright install chromium, cp .env.example .env, streamlit run scripts/ui.py, python scripts/login.py, python main.py. Then the first MATCH appears.">
 
 ### Prerequisites
 
