@@ -8,10 +8,11 @@
 # at runtime — the URL just needs to point at the right city.
 url = "https://www.wg-gesucht.de/1-zimmer-wohnungen-und-wohnungen-und-haeuser-in-Hamburg.55.1+2+3.1.0.html"
 max_rent = 1000
-move_in_from = "2026-09-01"
-move_in_to   = "2026-10-01"
+# Example dates. The bot refuses to run once move_in_to is in the past.
+move_in_from = "2027-04-01"
+move_in_to   = "2027-06-01"
 # Listings whose end date is before this are rejected (open-ended listings always pass).
-stay_until   = "2027-03-01"
+stay_until   = "2027-10-01"
 # Toggle which listing types to search for. Both can be true at once.
 search_apartments = true
 search_wg = false
@@ -24,7 +25,7 @@ pets_allowed = false
 categories = [1, 2, 3]
 # Listings whose landlord has been offline longer than this are filtered out.
 last_online_max_days = 7
-# Pages to paginate per run (~20 listings per page).
+# Result pages to read per run (~20 listings per page).
 max_pages = 1
 headless = true
 
@@ -58,7 +59,7 @@ url = ""
 [wg]
 # Maximum WG size to accept. 0 = no limit.
 wg_size_max = 3
-# Accepted flatshare types. Empty list = accept all types.
+# Accepted flatshare types, sent to the site's own filter. Empty list = accept all types.
 # WG type codes:
 #  2 = Frauen-WG (women-only)
 # 12 = gemischte WG (mixed)

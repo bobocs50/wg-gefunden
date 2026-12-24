@@ -1,0 +1,6 @@
+# The settings page has no password, so only this computer may open it.
+[server]
+address = "127.0.0.1"
+
+[browser]
+gatherUsageStats = false

@@ -1,10 +1,11 @@
 .env
 data/
+session.json
 __pycache__/
 *.pyc
 .playwright/
 venv/
 CLAUDE.md
-config.toml
+/config.toml
 notes/
 PHASED_PLAN.md

@@ -1,8 +1,10 @@
-import tomli_w
-import streamlit as st
+import os
 import sys
 from datetime import date
 from pathlib import Path
+
+import streamlit as st
+import tomli_w
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
@@ -15,7 +17,7 @@ try:
 except ModuleNotFoundError:  # pragma: no cover - runtime compatibility branch
     import tomli as tomllib
 
-CONFIG_PATH = ROOT_DIR / "config.toml"
+CONFIG_PATH = Path(os.getenv("WG_CONFIG_FILE") or ROOT_DIR / "config.toml")
 
 WG_TYPE_LABELS = {
     "2": "2 – Frauen-WG",
@@ -39,9 +41,9 @@ def parse_date(s: str) -> date:
     return date.fromisoformat(s)
 
 
-@st.cache_data
 def load_config() -> dict:
-    with open(CONFIG_PATH, "rb") as f:
+    path = CONFIG_PATH if CONFIG_PATH.exists() else ROOT_DIR / "config.toml.example"
+    with open(path, "rb") as f:
         return tomllib.load(f)
 
 
@@ -265,7 +267,11 @@ inject_styles()
 st.title("WG-Gesucht Bot Config")
 st.caption("Minimal config editor for `config.toml`.")
 
-cfg = load_config()
+# Read the file once per page visit. A field whose start value changes is a new
+# field for Streamlit, and the first edit after a save would be thrown away.
+if "cfg" not in st.session_state:
+    st.session_state.cfg = load_config()
+cfg = st.session_state.cfg
 
 # ── Search ────────────────────────────────────────────────────────────────────
 with st.expander("Search", expanded=True):
@@ -306,7 +312,7 @@ with st.expander("Search", expanded=True):
 
 # ── Districts ─────────────────────────────────────────────────────────────────
 with st.expander("Districts", expanded=True):
-    st.caption("One district name per line (case-insensitive). A listing passes if its location contains any entry.")
+    st.caption("One district name per line. A listing passes if its location contains any entry. Empty = the whole city.")
     preferred_raw = st.text_area(
         "Preferred districts",
         "\n".join(cfg["districts"]["preferred"]),
@@ -399,8 +405,8 @@ if st.button("Save config.toml", type="primary", use_container_width=True):
         for e in errors:
             st.error(e)
     else:
-        new_cfg = build_config(cfg, values)
+        # Onto the file as it is now, so other settings changed by hand are kept.
+        new_cfg = build_config(load_config(), values)
         with open(CONFIG_PATH, "wb") as f:
             tomli_w.dump(new_cfg, f)
-        st.cache_data.clear()
         st.success("Saved to config.toml.")
