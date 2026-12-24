@@ -1,4 +1,5 @@
 import os
+import re
 import tempfile
 import tomllib
 import unittest
@@ -17,8 +18,7 @@ class TestSettingsPage(unittest.TestCase):
         self.config = Path(folder.name) / "config.toml"
         example = (ROOT_DIR / "config.toml.example").read_text(encoding="utf-8")
         # The example dates get old one day, this test must not.
-        for old, new in (("2027-04-01", "2090-04-01"), ("2027-06-01", "2090-06-01"), ("2027-10-01", "2090-10-01")):
-            example = example.replace(old, new)
+        example = re.sub(r'"20\d\d-', '"2090-', example)
         self.config.write_text(example, encoding="utf-8")
         patcher = patch.dict(os.environ, {"WG_CONFIG_FILE": str(self.config)})
         patcher.start()
