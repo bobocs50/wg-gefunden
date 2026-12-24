@@ -2,6 +2,7 @@ import json
 from datetime import datetime, timedelta
 
 from src.config import DATA_DIR
+from src.files import write_atomic
 
 STATS_FILE = DATA_DIR / "stats.json"
 
@@ -14,9 +15,11 @@ def record_run(
     relogged: bool,
     errors: list[str],
     ai_calls: int,
+    site: str = "WG-Gesucht",
 ) -> None:
     entry = {
         "ts": datetime.now().isoformat(),
+        "site": site,
         "scraped": listings_scraped,
         "new": new_listings,
         "matches": matches,
@@ -31,8 +34,7 @@ def record_run(
         except Exception:
             pass
     records.append(entry)
-    STATS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    STATS_FILE.write_text(json.dumps(records, indent=2))
+    write_atomic(STATS_FILE, json.dumps(records, indent=2))
 
 
 def load_since(hours: int = 24) -> list[dict]:
