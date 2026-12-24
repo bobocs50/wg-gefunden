@@ -129,6 +129,15 @@ class TestValidate(unittest.TestCase):
         self.assertEqual(result["recommendation_score"], 8)
 
 
+class TestClient(unittest.TestCase):
+    def test_a_hanging_call_ends_soon(self):
+        with patch.dict("os.environ", {"OPENAI_API_KEY": "test-key"}), \
+             patch.object(ai_mod, "_client", None):
+            client = ai_mod._get_client()
+        self.assertEqual(client.timeout, 30)
+        self.assertEqual(client.max_retries, 1)
+
+
 class TestAnalyze(unittest.TestCase):
     def test_returns_none_without_api_key(self):
         listing = make_listing()

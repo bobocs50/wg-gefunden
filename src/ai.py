@@ -67,7 +67,9 @@ def _get_client() -> OpenAI:
     global _client
     with _client_lock:
         if _client is None:
-            _client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
+            # The library waits 600 s and tries three times by default. That is
+            # longer than a whole run may take.
+            _client = OpenAI(api_key=os.environ["OPENAI_API_KEY"], timeout=30, max_retries=1)
     return _client
 
 
@@ -151,5 +153,3 @@ def draft_apartment_note(listing: Listing, detail_text: str) -> str:
     except Exception as e:
         print(f"OpenAI error (contact note): {e}")
         return ""
-
-
