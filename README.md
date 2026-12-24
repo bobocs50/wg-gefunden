@@ -21,16 +21,16 @@
 
 ## What It Does
 
-A renter configures budget, date window, district list, and living preferences. The bot scans:
+A renter answers a few questions about city, budget and dates. The bot reads:
 
-- WG-Gesucht listings
-- Kleinanzeigen rental listings
+- WG-Gesucht rooms and flats
+- Kleinanzeigen flats, if you switch that on
 
 Then it:
 
-- logs in with your WG account session
-- crawls fresh listings with Playwright
-- deduplicates against persisted seen IDs
+- reads the public search (or uses your WG-Gesucht account, if you want)
+- opens fresh listings with Playwright
+- skips what it has already seen
 - applies deterministic hard filters
 - optionally runs AI analysis on shortlist results
 - sends compact Telegram alerts
@@ -49,8 +49,8 @@ This is exactly how I found my apartment for my internship in Hamburg. WG-Gesuch
 
 ```mermaid
 flowchart LR
-    A[🔐 Ensure WG session] --> B1[🕷 Crawl WG-Gesucht pages]
-    B2[🕷 Crawl Kleinanzeigen pages] --> C[💾 Persist seen IDs immediately]
+    A[🔐 Optional login] --> B1[🕷 Read WG-Gesucht pages]
+    B2[🕷 Read Kleinanzeigen pages] --> C[💾 Skip seen IDs]
     B1 --> C
     C --> D[🧪 Deterministic filters]
     D --> E{🤖 AI enabled?}
@@ -58,7 +58,8 @@ flowchart LR
     E -- no --> G[Skip AI]
     F --> H[📨 Telegram alerts]
     G --> H
-    H --> I[📊 Run stats]
+    H --> J[💾 Save as seen after delivery]
+    J --> I[📊 Run stats]
 ```
 
 <details>
@@ -71,153 +72,148 @@ flowchart TB
       TOML["config.toml<br/>Filters + profile"]
     end
 
+    subgraph Start
+      START["start.py<br/>questions, preview, loop"]
+      MAIN["main.py<br/>one check, for cron"]
+      KA[scripts/kleinanzeigen_scan.py]
+    end
+
     subgraph Core
-      MAIN[main.py]
+      SETUP[src/setup.py]
+      RUN[src/runner.py]
       AUTH[src/auth.py]
       CRAWLER[src/crawler.py]
+      KAR[src/kleinanzeigen.py]
       PIPE[src/pipeline.py]
       FILTERS[src/filters.py]
       AI[src/ai.py]
       TG[src/telegram.py]
       SEEN[src/seen.py]
       STATS[src/stats.py]
+      HEALTH[src/health.py]
     end
 
     subgraph Optional Tools
       UI["scripts/ui.py<br/>Streamlit editor"]
       LOGIN[scripts/login.py]
       HEART[scripts/heartbeat.py]
-      KA[scripts/kleinanzeigen_scan.py]
     end
 
-    ENV --> MAIN
-    TOML --> MAIN
-    MAIN --> AUTH --> CRAWLER --> SEEN --> PIPE
+    START --> SETUP --> TOML
+    SETUP --> ENV
+    START --> RUN
+    MAIN --> RUN
+    KA --> RUN
+    RUN --> AUTH --> CRAWLER --> PIPE
+    RUN --> KAR --> FILTERS
     PIPE --> FILTERS
     PIPE --> AI
     PIPE --> TG
-    MAIN --> STATS
+    PIPE --> SEEN
+    RUN --> STATS
+    RUN --> HEALTH --> TG
     UI --> TOML
     LOGIN --> AUTH
     HEART --> STATS
-    KA --> FILTERS
-    KA --> AI
-    KA --> TG
 ```
 
 </details>
 
 ## Quick Start
 
-<img src="assets/readme/setup.svg" width="100%" alt="A terminal types the Quick Start commands one after the other: pip install -r requirements.txt, playwright install chromium, cp .env.example .env, streamlit run scripts/ui.py, python scripts/login.py, python main.py. Then the first MATCH appears.">
+<img src="assets/readme/setup.svg" width="100%" alt="A terminal types the Quick Start commands one after the other: git clone, pip install -r requirements.txt, python start.py. Then the first MATCH appears.">
 
-### Prerequisites
+You need Python `3.11` or newer, git, and Telegram on your phone or computer.
 
-- Python `3.11+` (required by `tomllib`)
-- Telegram bot token + your Telegram chat ID
-- WG-Gesucht account credentials
-- Optional: OpenAI API key (only if AI is enabled)
-
-### 1) Install
+**macOS and Linux**
 
 ```bash
-# HTTPS (recommended for new users)
 git clone https://github.com/bobocs50/wggesucht.git
-# or SSH if you have a key set up:
-# git clone git@github.com:bobocs50/wggesucht.git
 cd wggesucht
-
-python3 -m venv venv
-source venv/bin/activate
-
+python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-playwright install chromium
-
-cp .env.example .env
-cp config.toml.example config.toml
+python start.py
 ```
 
-### 2) Add secrets in `.env`
+**Windows** (PowerShell)
 
-```env
-TELEGRAM_BOT_TOKEN=...
-TELEGRAM_CHAT_ID=...
-WGG_EMAIL=...
-WGG_PASSWORD=...
-OPENAI_API_KEY=...   # only if [ai].enabled = true
-# DATA_DIR=/path/to/persistent/storage
+```powershell
+git clone https://github.com/bobocs50/wggesucht.git
+cd wggesucht
+py -m venv venv
+venv\Scripts\python -m pip install -r requirements.txt
+venv\Scripts\python start.py
 ```
 
-### 3) Configure with the Streamlit UI ⭐
+The first start asks for your city, rooms or flats, the highest rent and your move-in dates. Then it helps you create a Telegram bot, sends you a test message, and shows what matches right now and why the rest does not. After that it checks every 20 to 30 minutes for as long as the window is open. Stop it with `Ctrl+C`.
 
-This is the intended setup path — point-and-click instead of hand-editing TOML.
+Next time, only the last command is needed (on macOS and Linux, run `source venv/bin/activate` in the folder first).
 
-```bash
-streamlit run scripts/ui.py
-```
-
-Open `http://localhost:8501`, fill in budget, dates, districts, WG type, and profile, then **Save**. The UI writes a validated `config.toml` and preserves any custom keys you've added.
-
-For your first run, leave **AI** disabled until everything else works end-to-end.
-
-<details>
-<summary>Prefer to edit <code>config.toml</code> by hand?</summary>
-
-Minimum fields:
-
-- `[search].url` — pre-filtered WG-Gesucht search URL. Open WG-Gesucht in your browser, set city/category/etc., then copy the URL from the address bar.<br/>Example: `https://www.wg-gesucht.de/wg-zimmer-in-Hamburg.55.0.1.0.html`
-- `[search].max_rent`
-- `[search].move_in_from`
-- `[search].move_in_to`
-- `[search].stay_until`
-- `[districts].preferred`
-- `[ai].enabled = false` (for first run)
-
-</details>
-
-### 4) Create initial WG session
-
-```bash
-python scripts/login.py
-```
-
-### 5) Run bot
-
-```bash
-python main.py
-```
-
-If startup fails with missing `OPENAI_API_KEY`, either add the key in `.env` or set `[ai].enabled = false`.
-
-### Verify first match
-
-Keep things minimal for the first run (small district list, `max_pages = 1`, AI off). If you see filter results and at least one `→ MATCH` in the console — and the Telegram alert lands — setup is working.
+| Command | What it does |
+|---|---|
+| `python start.py` | Asks what is missing, then keeps checking |
+| `python start.py --setup` | Asks all questions again |
+| `python start.py --once` | Checks one time and stops |
 
 <p align="center">
   <img src="assets/screen_message.png" alt="Telegram match notification example" width="420" />
 </p>
 
+### Telegram bot token and chat id
+
+`start.py` leads you through this and finds the chat id by itself. By hand it goes like this:
+
+1. In Telegram, open the chat with [@BotFather](https://t.me/BotFather), send `/newbot` and answer its two questions. It replies with the **token**. Treat it like a password.
+2. Open the chat with your new bot and send it any message.
+3. Open `https://api.telegram.org/bot<TOKEN>/getUpdates` in your browser, with your token in place of `<TOKEN>`. The number after `"chat":{"id":` is your **chat id**.
+
+### Kleinanzeigen
+
+Kleinanzeigen's terms forbid automated access without the site's consent, so whether you switch this scanner on is your own decision, and the site may block you.
+
+It is off by default. `start.py` asks you, or set `enabled = true` under `[kleinanzeigen]` in `config.toml`. It reads flats only, and it checks rent, district, wanted and swap ads, an early end of the lease and typical scam words. It does not check your move-in dates, because the result page does not show them, and it ignores the furnished, pets and flat share settings.
+
+### WG-Gesucht login (optional)
+
+The bot reads the public search and needs no account. If you want it to use yours, put `WGG_EMAIL` and `WGG_PASSWORD` into `.env` and try it with `python scripts/login.py`. The login window was rebuilt for the site's current two-step form, but it has not been tested with a real account yet. If a login fails, the bot tells you once and waits six hours before it tries again.
+
+## More settings
+
+All settings are in `config.toml`, with a comment for each one in [config.toml.example](config.toml.example). To limit the search to some districts, list them under `[districts] preferred`; an empty list means the whole city.
+
+There is also a settings page in the browser:
+
+```bash
+streamlit run scripts/ui.py
+```
+
+It opens at `http://localhost:8501`, and only on this computer. If Streamlit asks for an e-mail address the first time, just press Enter.
+
+For AI scoring, put `OPENAI_API_KEY` into `.env`, set `enabled = true` under `[ai]`, and describe yourself under `[profile]`.
+
 ## Privacy
 
-Your WG-Gesucht credentials, session cookies (`data/session.json`), and seen-listing history (`data/seen_ids.json`) stay on your machine. The bot only talks to WG-Gesucht, Kleinanzeigen, Telegram, and (optionally) OpenAI. Nothing is reported to the maintainers.
+Your settings, login, session (`data/session.json`) and the list of seen listings stay on your computer. The bot talks to:
 
-## Operations
+- WG-Gesucht, and Kleinanzeigen if you switch it on. They see your IP address and what you search for.
+- Telegram, which gets every alert and the bot's error messages.
+- OpenAI, only if you switch AI on. It gets the listing texts and your `[profile]`.
 
-### Daily heartbeat
+The settings page also loads a font from Google. Nothing is sent to the maintainers.
+
+`.env` and the session file work like passwords. The bot creates both so that only your user can read them. If you make `.env` by hand on macOS or Linux, run `chmod 600 .env`.
+
+## When a site stops working
+
+If a page shows a captcha, blocks the bot, refuses the login or has a new layout, you get **one** Telegram message, and one more when it works again. A search that simply has no results is not an error. A match is only marked as seen after Telegram accepted it, so an outage delays an alert but does not lose it.
+
+### Daily report
 
 ```bash
 python scripts/heartbeat.py
 ```
 
-Sends Telegram summary with run count, matches, AI calls, relogins, errors, and session age.
-
-### Kleinanzeigen scanner
-
-```bash
-python scripts/kleinanzeigen_scan.py
-```
-
-Uses the same filtering + optional AI evaluation pattern for Kleinanzeigen rentals.
+Sends one Telegram summary of the last 24 hours for both sites: runs, listings read, matches, AI calls and errors.
 
 ## Config Reference
 
@@ -227,8 +223,8 @@ Uses the same filtering + optional AI evaluation pattern for Kleinanzeigen renta
 |---|---|---|
 | `TELEGRAM_BOT_TOKEN` | Yes | Telegram bot auth |
 | `TELEGRAM_CHAT_ID` | Yes | Destination chat |
-| `WGG_EMAIL` | Yes | WG-Gesucht login |
-| `WGG_PASSWORD` | Yes | WG-Gesucht login |
+| `WGG_EMAIL` | Optional | WG-Gesucht login |
+| `WGG_PASSWORD` | Optional | WG-Gesucht login |
 | `OPENAI_API_KEY` | Only if AI enabled | AI listing analysis |
 | `DATA_DIR` | Optional | Override runtime storage path |
 
@@ -237,7 +233,8 @@ Uses the same filtering + optional AI evaluation pattern for Kleinanzeigen renta
 | Section | Purpose |
 |---|---|
 | `[search]` | URL, rent cap, date window, crawl depth, listing toggles |
-| `[districts]` | preferred districts + optional city fallback |
+| `[districts]` | preferred districts (empty = whole city) + optional city fallback |
+| `[kleinanzeigen]` | switch the scanner on, and its city |
 | `[wg]` | flatshare size/type constraints |
 | `[ai]` | model and per-run AI limits |
 | `[profile]` | personal preference text inserted into AI prompt |
@@ -249,35 +246,43 @@ python3 -m unittest -v                          # full suite
 python3 -m unittest -v tests.test_filters       # single module
 ```
 
-Covers filters, AI response parsing, seen-ID persistence, Telegram formatting, UI config merge, and a `main.py` smoke test. New tests go in `tests/test_<module>.py`. Full suite requires `requirements.txt` installed in the active venv.
+Needs `requirements.txt` installed, but no `config.toml` and no `.env`. Nothing leaves your computer: the pages are invented samples in `tests/samples/`, and Telegram is a small fake server. The tests that open a sample page need `playwright install chromium` and are skipped without it. New tests go in `tests/test_<module>.py`.
 
 ## Runtime Guarantees
 
 - 🔒 Secrets remain in `.env`; non-secret behavior remains in `config.toml`.
-- 💾 Seen IDs are persisted before AI work, so a mid-run crash doesn't lose dedupe state.
-- ♻️ Session expiry triggers re-login attempts automatically.
+- 💾 A rejected listing is saved as seen at once, a match only after Telegram accepted it.
+- ♻️ With a login set, an expired session is renewed automatically.
 - 🧱 Deterministic filters run regardless of AI availability.
 
 ## Repository Layout
 
 ```text
+start.py             the easy way: questions, preview, then a check every 20 to 30 minutes
+main.py              one check of WG-Gesucht, for cron
 src/
-  auth.py            session validation + re-login
-  crawler.py         WG-Gesucht scraping
+  setup.py           writes config.toml and .env, finds the Telegram chat
+  checks.py          checks on typed values
+  cities.py          search addresses of the biggest cities
+  runner.py          one check of one site, from reading to statistics
+  auth.py            optional login and session check
+  browser.py         browser start, detection of block pages
+  crawler.py         reads WG-Gesucht
+  kleinanzeigen.py   reads and checks Kleinanzeigen
   filters.py         deterministic listing filters
-  pipeline.py        end-to-end decision pipeline
+  pipeline.py        filter, AI, send, save
+  health.py          one message when a site breaks, one when it is back
   ai.py              optional OpenAI evaluation layer + contact-note drafting
   contact.py         best-effort owner-name extraction (standalone, not yet wired into pipeline)
   telegram.py        Telegram notifier
   ui_config.py       Streamlit form validation + safe config merge
 scripts/
-  login.py           create/refresh WG session
-  ui.py              Streamlit config editor
-  heartbeat.py       daily bot health report
-  kleinanzeigen_scan.py
+  kleinanzeigen_scan.py     one check of Kleinanzeigen, for cron
+  login.py                  try the optional login
+  ui.py                     Streamlit config editor
+  heartbeat.py              daily report
   inspect_search.py         interactive crawler debugging
   inspect_contact_form.py   read-only probe for WG-Gesucht's contact-form DOM (never submits)
-main.py              primary bot entrypoint
 tests/               unit tests
 ```
 
@@ -293,24 +298,27 @@ measure — most drafts fall back to a generic salutation.
 
 Designed to run as a cron job on any small Linux box. The author runs it on a **Hetzner Cloud CX23** instance for **€4.75 / month** — the whole pipeline (Playwright + OpenAI calls + Telegram) fits comfortably with headroom to spare.
 
-Example crontab (WG-Gesucht every 10 min, Kleinanzeigen every 15 min offset by 5, daily heartbeat at 09:00):
+On a server, use cron instead of leaving `start.py` open. Run `python start.py --once` there one time to answer the questions, then add this (each site every 30 minutes, plus up to 5 minutes of random delay, daily report at 09:00):
 
 ```cron
-*/10 * * * * cd /root/wggefunden && flock -n /tmp/wggefunden-main.lock timeout 600 /root/wggefunden/venv/bin/python3 main.py >> /var/log/wggefunden.log 2>&1
-5-59/15 * * * * cd /root/wggefunden && flock -n /tmp/wggefunden-ka.lock timeout 900 /root/wggefunden/venv/bin/python3 scripts/kleinanzeigen_scan.py >> /var/log/wggefunden-ka.log 2>&1
-0 9 * * * cd /root/wggefunden && timeout 120 /root/wggefunden/venv/bin/python3 scripts/heartbeat.py >> /var/log/wggefunden-heartbeat.log 2>&1
+SHELL=/bin/bash
+*/30 * * * * sleep $((RANDOM \% 300)); cd ~/wggesucht && flock -n /tmp/wggesucht-main.lock timeout 600 venv/bin/python main.py >> data/main.log 2>&1
+10,40 * * * * sleep $((RANDOM \% 300)); cd ~/wggesucht && flock -n /tmp/wggesucht-ka.lock timeout 900 venv/bin/python scripts/kleinanzeigen_scan.py >> data/kleinanzeigen.log 2>&1
+0 9 * * * cd ~/wggesucht && timeout 120 venv/bin/python scripts/heartbeat.py >> data/heartbeat.log 2>&1
 ```
 
-`flock -n` skips a tick if the previous run is still going, preventing overlapping writes to `data/stats.json` and `data/seen_ids.json`. `timeout` bounds Playwright/browser hangs so a stuck run can't block the next scheduled tick.
+A check every 20 to 30 minutes with a small random delay (the `sleep`) is enough and is gentler on the sites. `flock -n` skips a check if the previous one is still running, and `timeout` ends one that hangs. Leave out the Kleinanzeigen line if you did not switch it on. Do not run cron and `start.py` at the same time.
 
-OpenAI usage with `[ai].enabled = true` and `MAX_AI_CALLS_PER_RUN = 3` typically stays under **$1 / month** on `gpt-4.1-mini`.
+OpenAI usage with `[ai].enabled = true` and `max_calls_per_run = 3` typically stays under **$1 / month** on `gpt-4.1-mini`.
 
 ## Troubleshooting
 
-- `ModuleNotFoundError`: activate venv and reinstall requirements.
-- No Telegram alerts: re-check `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`.
-- Login failures: verify `WGG_EMAIL`/`WGG_PASSWORD`, rerun `python scripts/login.py`.
-- Too few matches: relax rent cap, district list, date window, or `last_online_max_days`.
+- `ModuleNotFoundError`: activate the venv and install the requirements again.
+- The browser does not start on Linux: `sudo venv/bin/python -m playwright install-deps chromium`.
+- No Telegram alerts: run `python start.py --setup` and connect the bot again.
+- "in the past": your move-in dates are over. Run `python start.py --setup`.
+- Too few matches: relax rent, districts or dates in `config.toml`, or `last_online_max_days`.
+- What exactly happened in the last check of `start.py`: see `data/last_check.log`.
 
 ## Contributing & License
 

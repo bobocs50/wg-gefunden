@@ -346,9 +346,9 @@ def flow():
 
     # The README's own list of what one run does, in its order.
     steps = [
-        ("lock", "session", "logs in with your", "WG account session"),
+        ("lock", "session", "public search, or", "your WG account"),
         ("browser", "crawl", "fresh listings", "with Playwright"),
-        ("db", "dedupe", "against persisted", "seen IDs"),
+        ("db", "dedupe", "skips what you", "have seen"),
         ("funnel", "filter", "deterministic", "hard filters"),
         ("spark", "AI score", "optional AI analysis", "on the shortlist"),
         ("plane", "alert", "compact", "Telegram alerts"),
@@ -410,8 +410,8 @@ def flow():
     )
 
     b.append(icon("clock", 66, 359, P["dim"], size=18, sw=1.5))
-    b.append(mono(92, 373, "designed to run as a cron job", P["ink2"], size=12.5))
-    b.append(mono(92 + 30 * 7.5, 373, "· example crontab: WG-Gesucht every 10 min, Kleinanzeigen every 15 min", P["dim"], size=12.5))
+    b.append(mono(92, 373, "start.py keeps it running", P["ink2"], size=12.5))
+    b.append(mono(92 + 26 * 7.5, 373, "· one check every 20 to 30 minutes", P["dim"], size=12.5))
 
     label = (
         "One run of the bot as six stations on a rail: session, crawl, dedupe, filter, AI score, alert. "
@@ -424,21 +424,18 @@ def flow():
 
 
 def setup():
-    S = Sheet(14.0)
-    END = 13.4
+    S = Sheet(12.0)
+    END = 11.4
     PER = 0.055
-    x, y, w, h = 64, 32, 1072, 244
+    x, y, w, h = 64, 32, 1072, 166
     tx = x + 24
     b = [terminal(x, y, w, h, "quick start")]
     defs = ""
     # The commands of the README's Quick Start, with the step each belongs to.
     cmds = [
-        ("pip install -r requirements.txt", "# 1) install"),
-        ("playwright install chromium", ""),
-        ("cp .env.example .env", "# 2) add secrets in .env"),
-        ("streamlit run scripts/ui.py", "# 3) configure with the Streamlit UI"),
-        ("python scripts/login.py", "# 4) create initial WG session"),
-        ("python main.py", "# 5) run bot"),
+        ("git clone https://github.com/bobocs50/wggesucht.git", ""),
+        ("pip install -r requirements.txt", "# once"),
+        ("python start.py", "# asks a few questions, then keeps looking"),
     ]
     t = 0.3
     starts = []
@@ -477,10 +474,10 @@ def setup():
         + "</g>"
     )
     label = (
-        "A terminal types the Quick Start commands: pip install, playwright install chromium, copy .env, "
-        "streamlit run scripts/ui.py, python scripts/login.py, python main.py, and the first MATCH appears"
+        "A terminal types the Quick Start commands: git clone, pip install, python start.py, "
+        "and the first MATCH appears"
     )
-    write("setup", doc(label, S, "".join(b), h=308, glow=(600, 160, P["accent"]), defs=defs))
+    write("setup", doc(label, S, "".join(b), h=230, glow=(600, 120, P["accent"]), defs=defs))
 
 
 hero()

@@ -9,8 +9,6 @@ python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 playwright install chromium
-cp .env.example .env
-cp config.toml.example config.toml
 ```
 
 ## Before Opening a PR
