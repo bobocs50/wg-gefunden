@@ -54,6 +54,8 @@ def _price_ok(price_text: str) -> bool:
 
 
 def _district_ok(location: str) -> bool:
+    if not PREFERRED_DISTRICTS:
+        return True  # no districts chosen: the whole city
     loc = location.lower()
     if any(d in loc for d in PREFERRED_DISTRICTS):
         return True

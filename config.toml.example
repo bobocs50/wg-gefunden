@@ -30,6 +30,7 @@ headless = true
 
 [districts]
 # A listing passes when its location string contains any of these values (case-insensitive).
+# Empty list = the whole city.
 # Set fallback_city to pass listings with no sub-district (e.g. "Hamburg | Ifflandstraße").
 # Leave empty to keep the strict district check.
 fallback_city = ""
@@ -44,6 +45,15 @@ preferred = [
     "fuhlsbuettel",
     "fuhlsbüttel",
 ]
+
+[kleinanzeigen]
+# Kleinanzeigen's terms forbid automated access without the site's consent.
+# It is your decision to switch this scanner on.
+enabled = false
+# Empty = the city of the WG-Gesucht search above (works for the nine cities in src/cities.py).
+# Any other city: search flats to rent there on kleinanzeigen.de and paste the address.
+# Example: "https://www.kleinanzeigen.de/s-wohnung-mieten/hamburg/c203l9409"
+url = ""
 
 [wg]
 # Maximum WG size to accept. 0 = no limit.

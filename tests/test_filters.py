@@ -117,6 +117,10 @@ class TestDistrictOk(unittest.TestCase):
     def test_preferred_district_passes(self):
         self.assertTrue(filters_mod._district_ok("Hamburg | Winterhude"))
 
+    def test_empty_district_list_means_the_whole_city(self):
+        with patch.object(filters_mod, "PREFERRED_DISTRICTS", []):
+            self.assertTrue(filters_mod._district_ok("Hamburg | Altona"))
+
     def test_case_insensitive(self):
         self.assertTrue(filters_mod._district_ok("HAMBURG | EPPENDORF"))
 

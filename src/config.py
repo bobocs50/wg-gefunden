@@ -6,6 +6,8 @@ import os
 import tomllib
 from pathlib import Path
 
+from src.cities import kleinanzeigen_url
+
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
 
@@ -60,6 +62,13 @@ WG_FLATSHARE_TYPES: list[str] = _cfg["wg"]["flatshare_types"]
 # ─── WG-Gesucht ───────────────────────────────────────────────────────────────
 BASE_URL = "https://www.wg-gesucht.de"
 SEARCH_URL: str = _cfg["search"]["url"]
+
+# ─── Kleinanzeigen ────────────────────────────────────────────────────────────
+# A config from before this section existed keeps working: whoever ran the
+# scanner by hand or from cron had already decided to use it.
+_kleinanzeigen: dict = _cfg.get("kleinanzeigen", {})
+KLEINANZEIGEN_ENABLED: bool = _kleinanzeigen.get("enabled", True)
+KLEINANZEIGEN_URL: str = kleinanzeigen_url(_kleinanzeigen.get("url", ""), SEARCH_URL)
 
 # ─── Paths ────────────────────────────────────────────────────────────────────
 DATA_DIR = Path(os.getenv("DATA_DIR") or ROOT_DIR / "data")
