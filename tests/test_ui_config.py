@@ -45,7 +45,7 @@ class TestLinesToList(unittest.TestCase):
 
 class TestValidateForm(unittest.TestCase):
     def test_valid_form_has_no_errors(self):
-        self.assertEqual(validate_form(make_values()), [])
+        self.assertEqual(validate_form(make_values(), today=date(2026, 7, 1)), [])
 
     def test_rejects_invalid_values(self):
         values = make_values(
@@ -56,12 +56,18 @@ class TestValidateForm(unittest.TestCase):
             stay_until=date(2026, 8, 1),
             max_pages=0,
         )
-        errors = validate_form(values)
+        errors = validate_form(values, today=date(2026, 7, 1))
         self.assertIn("Max rent must be > 0.", errors)
         self.assertIn("Search URL cannot be empty.", errors)
         self.assertIn("Move-in from must be ≤ move-in to.", errors)
         self.assertIn("Move-in to must be ≤ stay until.", errors)
         self.assertIn("Max pages must be ≥ 1.", errors)
+
+
+    def test_rejects_a_move_in_window_in_the_past(self):
+        [error] = validate_form(make_values(), today=date(2026, 9, 2))
+        self.assertIn("in the past", error)
+        self.assertEqual(validate_form(make_values(), today=date(2026, 9, 1)), [])
 
 
 class TestBuildConfig(unittest.TestCase):

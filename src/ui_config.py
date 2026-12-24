@@ -1,18 +1,18 @@
 from copy import deepcopy
+from datetime import date
+
+from src.checks import date_problems
 
 
 def lines_to_list(text: str) -> list[str]:
     return [line.strip() for line in text.splitlines() if line.strip()]
 
 
-def validate_form(values: dict) -> list[str]:
+def validate_form(values: dict, today: date | None = None) -> list[str]:
     errors: list[str] = []
     if values["max_rent"] <= 0:
         errors.append("Max rent must be > 0.")
-    if values["move_in_from"] > values["move_in_to"]:
-        errors.append("Move-in from must be ≤ move-in to.")
-    if values["move_in_to"] > values["stay_until"]:
-        errors.append("Move-in to must be ≤ stay until.")
+    errors += date_problems(values["move_in_from"], values["move_in_to"], values["stay_until"], today)
     if values["max_pages"] < 1:
         errors.append("Max pages must be ≥ 1.")
     if not values["url"].strip():
