@@ -109,9 +109,9 @@ def run_checks(listing: Listing) -> list[tuple[str, str, bool]]:
         ("end_date", listing.date_end or "open",                                                  _end_date_ok(listing.date_end)),
         ("online",   listing.last_online or "unknown",                                            _last_online_ok(listing.last_online)),
     ]
+    # Today's result page no longer shows the flat share type, only its size.
+    if listing.wg_type_code or re.search(r"\d+er WG", listing.location):
+        checks.append(("wg_size", listing.location[:45].strip(), _wg_size_ok(listing.location)))
     if listing.wg_type_code:
-        checks += [
-            ("wg_size", listing.location[:45].strip(), _wg_size_ok(listing.location)),
-            ("wg_type", listing.wg_type_code,          _wg_type_ok(listing.wg_type_code)),
-        ]
+        checks.append(("wg_type", listing.wg_type_code, _wg_type_ok(listing.wg_type_code)))
     return checks

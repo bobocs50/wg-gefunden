@@ -1,23 +1,56 @@
+import os
+import re
 from contextlib import contextmanager
 from typing import Generator
 
-from playwright.sync_api import sync_playwright, BrowserContext, Page
+from playwright.sync_api import sync_playwright, BrowserContext, Page, Response
 
 from src.config import SESSION_FILE
 
 _LAUNCH_ARGS = ["--no-sandbox", "--disable-setuid-sandbox"]
 
 
+class SiteError(Exception):
+    """A site did not show what the bot needs: blocked, login refused or new layout.
+
+    The text is written for the user and goes into the Telegram message.
+    """
+
+
+_BLOCK_WORDS = re.compile(
+    r"captcha|just a moment|access denied|zugriff (?:wurde )?verweigert|are you (?:a )?human"
+    r"|kein roboter|not a robot|ungewöhnliche aktivität|unusual traffic|ip-(?:bereich|adresse).{0,40}gesperrt",
+    re.IGNORECASE,
+)
+
+
+def raise_if_blocked(page: Page, response: Response | None) -> None:
+    """Raise SiteError when the site answered with an error, captcha or block page.
+
+    Call it only on a page without listings: normal pages can hold these words too.
+    """
+    status = response.status if response else 200
+    if status >= 400:
+        raise SiteError(f"the site refused the page (HTTP {status}), probably a block")
+    visible = page.title() + "\n" + page.locator("body").inner_text()[:5000]
+    if _BLOCK_WORDS.search(visible) or page.locator("iframe[src*='captcha']:visible").count():
+        raise SiteError("the site shows a captcha or block page")
+
+
+def login_configured() -> bool:
+    """True when .env holds a WG-Gesucht login. The "..." of the README is no login."""
+    return all(os.getenv(name, "").strip(" .") for name in ("WGG_EMAIL", "WGG_PASSWORD"))
+
+
 @contextmanager
 def authenticated_page(headless: bool = True) -> Generator[Page, None, None]:
-    """Context manager that yields a Page with the saved session loaded (if it exists)."""
+    """Yields a Page: logged in with the saved session if a login is configured, else logged out."""
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=headless, args=_LAUNCH_ARGS)
         try:
-            if SESSION_FILE.exists():
+            if login_configured() and SESSION_FILE.exists():
                 context = browser.new_context(storage_state=str(SESSION_FILE))
             else:
-                print("WARNING: No session file — running without login")
                 context = browser.new_context()
             page = context.new_page()
             page.set_viewport_size({"width": 1280, "height": 900})
