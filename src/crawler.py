@@ -193,8 +193,8 @@ def crawl(max_pages: int = CRAWL_MAX_PAGES, headless: bool = HEADLESS) -> list[L
                 print(f"  page {i + 1}: {e}")  # after the last page; keep what we have
                 break
             print(f"  page {i + 1}: {len(listings)} listings")
-            if not listings:
-                break
+            if all(listing.id in found for listing in listings):
+                break  # past the last page the site shows the last one again
             for listing in listings:
                 found.setdefault(listing.id, listing)
 

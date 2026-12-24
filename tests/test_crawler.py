@@ -123,6 +123,11 @@ class TestCrawl(unittest.TestCase):
         self.assertEqual(listings, [a, b])
         self.assertIn(".1.html", page.goto.call_args.args[0])
 
+    def test_stops_when_the_site_repeats_its_last_page(self):
+        a = MagicMock(id="1")
+        _, page = self._crawl([[a], [a], [a]])
+        self.assertEqual(page.goto.call_count, 2)
+
     def test_error_on_page_1_is_raised_and_on_page_2_keeps_page_1(self):
         a = MagicMock(id="1")
         self.assertEqual(self._crawl([[a], SiteError("x")])[0], [a])
