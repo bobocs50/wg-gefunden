@@ -10,6 +10,16 @@ from src.config import SESSION_FILE
 _LAUNCH_ARGS = ["--no-sandbox", "--disable-setuid-sandbox"]
 
 
+def browser_problem() -> str:
+    """'' when the browser starts, 'missing' when it is not installed, else what went wrong."""
+    try:
+        with sync_playwright() as p:
+            p.chromium.launch(headless=True, args=_LAUNCH_ARGS).close()
+        return ""
+    except Exception as e:
+        return "missing" if "Executable doesn't exist" in str(e) else str(e)
+
+
 class SiteError(Exception):
     """A site did not show what the bot needs: blocked, login refused or new layout.
 
