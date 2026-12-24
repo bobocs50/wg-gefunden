@@ -9,8 +9,14 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
 
+def config_path() -> Path:
+    """config.toml, or the file named in WG_CONFIG_FILE (used by the tests)."""
+    override = os.getenv("WG_CONFIG_FILE")
+    return Path(override) if override else ROOT_DIR / "config.toml"
+
+
 def _load() -> dict:
-    path = ROOT_DIR / "config.toml"
+    path = config_path()
     if not path.exists():
         # config.toml is gitignored — a fresh clone or server deploy has to
         # copy it over from config.toml.example. State that explicitly so
@@ -56,7 +62,7 @@ BASE_URL = "https://www.wg-gesucht.de"
 SEARCH_URL: str = _cfg["search"]["url"]
 
 # ─── Paths ────────────────────────────────────────────────────────────────────
-DATA_DIR = Path(os.getenv("DATA_DIR", str(ROOT_DIR / "data")))
+DATA_DIR = Path(os.getenv("DATA_DIR") or ROOT_DIR / "data")
 SEEN_IDS_FILE = DATA_DIR / "seen_ids.json"
 SESSION_FILE = DATA_DIR / "session.json"
 

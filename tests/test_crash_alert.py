@@ -160,7 +160,8 @@ class TestConfigLoaderErrorMessage(unittest.TestCase):
 
     def test_missing_config_toml_error_names_the_file_and_the_fix(self):
         from src.config import _load, ROOT_DIR
-        with patch("src.config.ROOT_DIR", ROOT_DIR / "definitely-does-not-exist"):
+        with patch("src.config.ROOT_DIR", ROOT_DIR / "definitely-does-not-exist"), \
+             patch.dict(os.environ, {"WG_CONFIG_FILE": ""}):
             try:
                 _load()
                 self.fail("expected FileNotFoundError")
