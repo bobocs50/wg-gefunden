@@ -82,14 +82,21 @@ class TestSaveSeen(unittest.TestCase):
         self.assertEqual(data, [])
 
     def test_atomic_write_via_tmp_file(self):
-        # Verifies save_seen writes to a .tmp file first then renames (no .tmp left behind)
+        # save_seen writes a temporary file first, then renames it (nothing is left behind)
         with tempfile.TemporaryDirectory() as tmpdir:
             f = Path(tmpdir) / "seen_ids.json"
             with patch.object(seen_mod, "SEEN_IDS_FILE", f):
                 seen_mod.save_seen({"a"})
-            tmp = f.with_suffix(".tmp")
-            self.assertFalse(tmp.exists())
-            self.assertTrue(f.exists())
+            self.assertEqual([p.name for p in Path(tmpdir).iterdir()], ["seen_ids.json"])
+
+
+class TestAddSeen(unittest.TestCase):
+    def test_keeps_ids_that_were_saved_meanwhile(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            f = Path(tmpdir) / "new-folder" / "seen.json"
+            seen_mod.add_seen(["a"], f)
+            seen_mod.add_seen(["b"], f)
+            self.assertEqual(seen_mod.load_seen(f), {"a", "b"})
 
 
 if __name__ == "__main__":
