@@ -1,3 +1,5 @@
+import contextlib
+import io
 import unittest
 from unittest.mock import patch, MagicMock
 
@@ -127,6 +129,53 @@ class TestFormatListingWithAI(unittest.TestCase):
         analysis = dict(self.analysis, cons=[])
         text = telegram_mod.format_listing_with_ai(self.listing, analysis)
         self.assertIn("⚠️ —", text)
+
+
+class TestEscaping(unittest.TestCase):
+    def test_listing_text_cannot_become_html(self):
+        listing = make_listing(
+            title="Zimmer <30m² & hell",
+            price_text="<1>",
+            location="Hamburg | <b>x",
+            date_text="<ab>",
+            url='https://example.org/?a=1&b="x"',
+        )
+        analysis = {
+            "recommendation_score": 5,
+            "scam_score": 1,
+            "scam_reason": '<a href="https://example.org">Confirm</a>',
+            "pros": ["<p>"],
+            "cons": ["<c>"],
+            "summary": "<s>",
+        }
+        for text in (
+            telegram_mod.format_listing(listing),
+            telegram_mod.format_listing_with_ai(listing, analysis),
+        ):
+            self.assertIn("Zimmer &lt;30m² &amp; hell", text)
+            for bad in ("<30", "<1>", "<b>x", "<ab>", '"x"', "<p>", "<c>", "<s>", 'org">Confirm'):
+                self.assertNotIn(bad, text)
+
+    def test_missing_date_and_place_leave_no_empty_line(self):
+        text = telegram_mod.format_listing(make_listing(location="", date_text=""))
+        self.assertNotIn("📅", text)
+        self.assertNotIn("📍", text)
+
+
+class TestPost(unittest.TestCase):
+    def test_refused_html_is_sent_once_more_as_plain_text(self):
+        with patch.object(telegram_mod, "_post", side_effect=[400, 200]) as post:
+            self.assertTrue(telegram_mod._send_once("<b>a &lt; b</b>" + "x" * 5000))
+        payload = post.call_args.args[0]
+        self.assertNotIn("parse_mode", payload)
+        self.assertTrue(payload["text"].startswith("a < bxx"))
+        self.assertEqual(len(payload["text"]), 4096)
+
+    def test_a_broken_token_is_never_printed(self):
+        out = io.StringIO()
+        with patch.object(telegram_mod, "BOT_TOKEN", "123:made up"), contextlib.redirect_stdout(out):
+            self.assertEqual(telegram_mod._post({"text": "x"}), 0)
+        self.assertNotIn("made up", out.getvalue())
 
 
 class TestSend(unittest.TestCase):
