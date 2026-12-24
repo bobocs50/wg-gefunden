@@ -29,10 +29,28 @@ def _parse_date(value: str) -> datetime | None:
     return None
 
 
+_AMOUNT = r"(?<![\d.,])(\d{1,3}(?:[.,]\d{3})+|\d+)(?:[.,](\d{1,2})(?!\d))?"
+
+
+def parse_price(text: str) -> float | None:
+    """The amount that belongs to the euro sign: '1.234,50 € 45 m²' → 1234.5.
+
+    Returns None when the text names no price. Used for both sites.
+    """
+    match = (
+        re.search(_AMOUNT + r"(?:,-+)?\s*(?:€|EUR\b|Euro\b)", text, re.IGNORECASE)
+        or re.search(r"€\s*" + _AMOUNT, text)
+        or re.fullmatch(r"\s*" + _AMOUNT + r"\s*", text)
+    )
+    if not match:
+        return None
+    whole = re.sub(r"[.,]", "", match.group(1))
+    return float(f"{whole}.{match.group(2) or 0}")
+
+
 def _price_ok(price_text: str) -> bool:
-    digits = re.sub(r"[^\d]", "", price_text)
-    price = int(digits) if digits else 0
-    return 0 < price <= MAX_RENT
+    price = parse_price(price_text)
+    return price is not None and 0 < price <= MAX_RENT
 
 
 def _district_ok(location: str) -> bool:

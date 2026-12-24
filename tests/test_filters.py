@@ -69,11 +69,38 @@ class TestPriceOk(unittest.TestCase):
         self.assertFalse(filters_mod._price_ok("auf Anfrage"))
 
     def test_price_with_symbols(self):
-        # regex strips all non-digits: "750,00" becomes "75000" — use space-separated format
         self.assertTrue(filters_mod._price_ok("750 €/Monat"))
 
     def test_price_with_comma_thousands(self):
         self.assertTrue(filters_mod._price_ok("1.000 €"))
+
+
+class TestParsePrice(unittest.TestCase):
+    def test_reads_the_number_before_the_euro_sign(self):
+        for text, expected in {
+            "750,00 €": 750,
+            "999,50 €": 999.5,
+            "850 € 45 m²": 850,
+            "45 m² 850 €": 850,
+            "1.234,50 €": 1234.5,
+            "1.000 € VB": 1000,
+            "2 Zimmer, 620 EUR": 620,
+            "1.200,- €": 1200,
+            "€ 700": 700,
+            "800": 800,
+        }.items():
+            with self.subTest(text):
+                self.assertEqual(filters_mod.parse_price(text), expected)
+
+    def test_no_price(self):
+        for text in ("", "n.a.", "VB", "auf Anfrage", "45 m²"):
+            with self.subTest(text):
+                self.assertIsNone(filters_mod.parse_price(text))
+
+    def test_cents_and_size_do_not_reject_a_listing(self):
+        with patch.object(filters_mod, "MAX_RENT", 1000):
+            self.assertTrue(filters_mod._price_ok("750,00 €"))
+            self.assertTrue(filters_mod._price_ok("850 € 45 m²"))
 
 
 class TestDistrictOk(unittest.TestCase):
