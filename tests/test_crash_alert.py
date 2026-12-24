@@ -128,7 +128,7 @@ class TestEntryPointsWireInHook(unittest.TestCase):
     """
 
     def test_main_py_installs_excepthook_before_config_import(self):
-        text = (ROOT / "main.py").read_text()
+        text = (ROOT / "main.py").read_text(encoding="utf-8")
         install_idx = text.find("install_excepthook(")
         config_idx = text.find("from src.config")
         self.assertGreater(install_idx, 0, "main.py must call install_excepthook")
@@ -136,7 +136,7 @@ class TestEntryPointsWireInHook(unittest.TestCase):
                            "install_excepthook must run before src.config is imported")
 
     def test_heartbeat_installs_excepthook_before_config_import(self):
-        text = (ROOT / "scripts" / "heartbeat.py").read_text()
+        text = (ROOT / "scripts" / "heartbeat.py").read_text(encoding="utf-8")
         install_idx = text.find("install_excepthook(")
         config_idx = text.find("from src.config")
         self.assertGreater(install_idx, 0, "heartbeat.py must call install_excepthook")
@@ -144,7 +144,7 @@ class TestEntryPointsWireInHook(unittest.TestCase):
                            "install_excepthook must run before src.config is imported")
 
     def test_kleinanzeigen_scan_installs_excepthook_before_config_import(self):
-        text = (ROOT / "scripts" / "kleinanzeigen_scan.py").read_text()
+        text = (ROOT / "scripts" / "kleinanzeigen_scan.py").read_text(encoding="utf-8")
         install_idx = text.find("install_excepthook(")
         config_idx = text.find("from src.config")
         self.assertGreater(install_idx, 0, "kleinanzeigen_scan.py must call install_excepthook")
@@ -192,7 +192,7 @@ class TestSubprocessCrashAlert(unittest.TestCase):
             from src import crash_alert
 
             def capture(text):
-                pathlib.Path({str(marker)!r}).write_text(text)
+                pathlib.Path({str(marker)!r}).write_text(text, encoding="utf-8")
 
             crash_alert.install_excepthook("test_entry", send=capture)
             raise FileNotFoundError("config.toml not found at /root/wggefunden/config.toml")
@@ -206,7 +206,7 @@ class TestSubprocessCrashAlert(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertTrue(marker.exists(),
                         f"expected crash alert marker file to be written. stderr:\n{result.stderr}")
-        body = marker.read_text()
+        body = marker.read_text(encoding="utf-8")
         self.assertIn("test_entry", body)
         self.assertIn("FileNotFoundError", body)
         self.assertIn("config.toml", body)
